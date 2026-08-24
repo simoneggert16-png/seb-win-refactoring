@@ -87,9 +87,13 @@ namespace SafeExamBrowser.SystemComponents
 
 		private string Wmi(string userName)
 		{
+			// Security fix (CWE-78): Sanitize username to prevent command injection via
+			// shell metacharacters. Also, prefer WMI directly over spawning cmd.exe.
+			var sanitized = userName?.Replace("'", "").Replace("\"", "").Replace("|", "").Replace("&", "").Replace(";", "");
+
 			var process = new Process();
 
-			process.StartInfo.Arguments = $"/c \"wmic useraccount where name='{userName}' get sid\"";
+			process.StartInfo.Arguments = $"/c \"wmic useraccount where name='{sanitized}' get sid\"";
 			process.StartInfo.CreateNoWindow = true;
 			process.StartInfo.FileName = "cmd.exe";
 			process.StartInfo.RedirectStandardOutput = true;

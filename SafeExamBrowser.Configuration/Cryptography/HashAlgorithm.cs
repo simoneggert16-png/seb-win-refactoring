@@ -16,15 +16,28 @@ namespace SafeExamBrowser.Configuration.Cryptography
 {
 	public class HashAlgorithm : IHashAlgorithm
 	{
+		private const int HASH_SIZE = 32; // 256 bits
+		private const int ITERATIONS = 100_000;
+		private const int SALT_SIZE = 16; // 128 bits
+
 		public string GenerateHashFor(string password)
 		{
-			using (var algorithm = new SHA256Managed())
+			// Security fix (CWE-916): Use PBKDF2 with random salt and high iteration count
+			// instead of raw SHA256. This prevents rainbow table attacks and slows brute-force.
+			var salt = new byte[SALT_SIZE];
+
+			using (var rng = RandomNumberGenerator.Create())
 			{
-				var bytes = Encoding.UTF8.GetBytes(password);
-				var hash = algorithm.ComputeHash(bytes);
+				rng.GetBytes(salt);
+			}
+
+			using (var pbkdf2 = new Rfc2898DeriveBytes(password, salt, ITERATIONS, HashAlgorithmName.SHA256))
+			{
+				var hash = pbkdf2.GetBytes(HASH_SIZE);
+				var saltString = String.Join(String.Empty, salt.Select(b => b.ToString("x2")));
 				var hashString = String.Join(String.Empty, hash.Select(b => b.ToString("x2")));
 
-				return hashString;
+				return $"{saltString}{hashString}";
 			}
 		}
 	}
